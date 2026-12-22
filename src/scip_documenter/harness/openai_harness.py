@@ -73,9 +73,9 @@ class OpenAIHarness(AgentHarness):
                 "tools": tools,
                 "tool_choice": "auto",
             }
-            # Reasoning models (o1/o3/o4/gpt-5 series) may reject custom temperature.
+            # Reasoning models (o1/o3/o4/gpt-5/gpt-6 series) may reject custom temperature.
             model_lower = self.model.lower()
-            if not (model_lower.startswith(("o1", "o3", "o4", "gpt-5"))):
+            if not (model_lower.startswith(("o1", "o3", "o4", "gpt-5", "gpt-6"))):
                 req_kwargs["temperature"] = self.temperature
 
             response = client.chat.completions.create(**req_kwargs)

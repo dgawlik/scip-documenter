@@ -41,12 +41,20 @@ def test_pricing_estimation_and_usage_accumulation() -> None:
     assert pytest.approx(cost, rel=1e-6) == 1.14
 
     gemini_cost, gemini_known = estimate_cost_usd(
-        "models/gemini-2.5-flash",
+        "models/gemini-helium",
         input_tokens=1_000_000,
         output_tokens=1_000_000,
     )
     assert gemini_known is True
-    assert pytest.approx(gemini_cost, rel=1e-6) == 2.80
+    assert pytest.approx(gemini_cost, rel=1e-6) == 9.00
+
+    sol_cost, sol_known = estimate_cost_usd(
+        "gpt-6.3-sol",
+        input_tokens=1_000_000,
+        output_tokens=500_000,
+    )
+    assert sol_known is True
+    assert pytest.approx(sol_cost, rel=1e-6) == 7.00
 
     unknown_cost, unknown_known = estimate_cost_usd("my-custom-local-llm", 1000, 1000)
     assert unknown_known is False
@@ -91,6 +99,48 @@ def test_provider_and_config_resolution() -> None:
         env={"GEMINI_API_KEY": "gem-123"},
     )
     assert cfg.provider == "gemini"
-    assert cfg.model == "gemini-2.5-flash"
+    assert cfg.model == "gemini-helium"
+    assert cfg.provider_explicit is True
+    assert cfg.model_explicit is False
     assert cfg.concurrency == 3
     assert cfg.yes is True
+
+    openai_cfg = parse_config(
+        ["--yes"],
+        env={"OPENAI_API_KEY": "sk-123"},
+    )
+    assert openai_cfg.provider == "openai"
+    assert openai_cfg.model == "gpt-6.3-sol"
+    assert openai_cfg.provider_explicit is False
+    assert openai_cfg.model_explicit is False
+
+    custom_cfg = parse_config(
+        ["--provider", "openai", "--model", "gpt-6.3-astra"],
+        env={"OPENAI_API_KEY": "sk-123"},
+    )
+    assert custom_cfg.provider == "openai"
+    assert custom_cfg.model == "gpt-6.3-astra"
+    assert custom_cfg.provider_explicit is True
+    assert custom_cfg.model_explicit is True
+
+
+def test_dotenv_loading_and_gemini_env_aliases(tmp_path, monkeypatch) -> None:
+    from scip_documenter.config import detect_available_providers
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_GENAI_API_KEY", raising=False)
+
+    (tmp_path / ".env").write_text('GEMINI_API_KEY="gem-from-dotenv"\n', encoding="utf-8")
+    avail = detect_available_providers(project_root=tmp_path)
+    assert avail["gemini"] == "GEMINI_API_KEY"
+    assert avail["openai"] is None
+
+    prov, key = resolve_provider_and_key("gemini", project_root=tmp_path)
+    assert (prov, key) == ("gemini", "gem-from-dotenv")
+
+    assert resolve_provider_and_key("gemini", env={"GOOGLE_GENAI_API_KEY": "g-alias"}) == (
+        "gemini",
+        "g-alias",
+    )

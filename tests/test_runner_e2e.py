@@ -319,5 +319,51 @@ def test_dry_run_displays_plan_without_modifying_git(tmp_path: Path) -> None:
     assert "Python" in buf.getvalue()
 
 
+def test_interactive_provider_and_model_selection(tmp_path: Path, monkeypatch) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake_scip_bin = _create_fake_scip_reader(bin_dir)
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _setup_sample_repo(repo)
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setenv("GEMINI_API_KEY", "gem-test")
+
+    ui, buf = _make_ui()
+    ui.select_provider = lambda default_provider, available_providers: "gemini"  # type: ignore[method-assign]
+    ui.select_model = lambda provider, default_model, suggested_models: default_model  # type: ignore[method-assign]
+    ui.confirm_proceed = lambda: True  # type: ignore[method-assign]
+
+    records: list[dict] = []
+
+    def factory(cfg: RunConfig) -> AgentHarness:
+        return _RecordingFakeHarness(cfg.model, cfg.api_key, records)
+
+    cfg = RunConfig(
+        project_root=repo,
+        provider="openai",
+        model="gpt-6.3-sol",
+        api_key="sk-test",
+        branch_name="docs/interactive-test",
+        yes=False,
+        provider_explicit=False,
+        model_explicit=False,
+    )
+
+    code, summary = run_documenter(
+        cfg,
+        ui=ui,
+        harness_factory=factory,
+        scip_executable=fake_scip_bin,
+    )
+    assert code == 0
+    assert summary is not None
+    assert summary.provider == "gemini"
+    assert summary.model == "gemini-helium"
+    assert "gemini-helium" in buf.getvalue()
+
+
 def test_cli_version_flag() -> None:
     assert cli_main(["--version"]) == 0

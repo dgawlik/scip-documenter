@@ -7,7 +7,14 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Callable
 
-from scip_documenter.config import RunConfig
+from scip_documenter.config import (
+    DEFAULT_MODELS,
+    SUGGESTED_MODELS,
+    ConfigError,
+    RunConfig,
+    detect_available_providers,
+    resolve_provider_and_key,
+)
 from scip_documenter.discovery import discover_source_files
 from scip_documenter.git_ops import GitError, GitManager
 from scip_documenter.harness.base import AgentHarness, create_harness
@@ -193,6 +200,34 @@ def run_documenter(
             if index_info.tool_name
             else ""
         )
+
+        # Interactive provider & model selection when not explicitly passed on CLI.
+        if not config.yes and not config.dry_run:
+            if not config.provider_explicit:
+                chosen_provider = terminal.select_provider(
+                    default_provider=config.provider,
+                    available_providers=detect_available_providers(project_root=project_root),
+                )
+                if chosen_provider != config.provider:
+                    try:
+                        _, chosen_key = resolve_provider_and_key(
+                            chosen_provider,
+                            project_root=project_root,
+                        )
+                    except ConfigError as exc:
+                        terminal.print_error("API Key Missing", str(exc))
+                        return 1, None
+                    config.provider = chosen_provider
+                    config.api_key = chosen_key
+                    if not config.model_explicit:
+                        config.model = DEFAULT_MODELS[chosen_provider]
+
+            if not config.model_explicit:
+                config.model = terminal.select_model(
+                    provider=config.provider,
+                    default_model=config.model,
+                    suggested_models=SUGGESTED_MODELS[config.provider],
+                )
 
         terminal.print_init_summary(
             project_root=project_root,

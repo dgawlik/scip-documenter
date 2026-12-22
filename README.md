@@ -33,12 +33,16 @@ uv tool install .
 Run from inside the root of your target project:
 
 ```bash
-# Auto-detects *.scip, .git, language, and API key (prompts for confirmation)
+# Interactive mode: selects provider & model (defaults: gpt-6.3-sol / gemini-helium), then confirms
 scip-documenter
 
-# Explicit provider and model
-scip-documenter --provider gemini --model gemini-2.5-flash
-scip-documenter --provider openai --model gpt-4.1-mini
+# Explicit provider (uses default model: gpt-6.3-sol for openai, gemini-helium for gemini)
+scip-documenter --provider openai
+scip-documenter --provider gemini
+
+# Explicit provider and custom model
+scip-documenter --provider openai --model gpt-6.3-sol
+scip-documenter --provider gemini --model gemini-helium
 
 # Parallelize per-file harnesses (git commits are still serialized 1 commit per file)
 scip-documenter --concurrency 4

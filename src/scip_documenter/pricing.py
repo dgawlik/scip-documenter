@@ -19,6 +19,10 @@ class ModelPricing:
 # Prefix-matched pricing table (longest prefix wins). Rates are USD per 1M tokens.
 MODEL_PRICING_TABLE: dict[str, ModelPricing] = {
     # OpenAI models
+    "gpt-6.3-astra": ModelPricing(8.00, 40.00, 0.40),
+    "gpt-6.3-sol": ModelPricing(2.00, 10.00, 0.10),
+    "gpt-6.2-sol": ModelPricing(2.00, 10.00, 0.10),
+    "gpt-6.1-sol": ModelPricing(2.00, 10.00, 0.10),
     "gpt-5.4-nano": ModelPricing(0.10, 0.40, 0.025),
     "gpt-5.4-mini": ModelPricing(0.40, 1.60, 0.10),
     "gpt-5.4": ModelPricing(2.50, 10.00, 0.625),
@@ -34,6 +38,7 @@ MODEL_PRICING_TABLE: dict[str, ModelPricing] = {
     "o3-mini": ModelPricing(1.10, 4.40, 0.55),
     "o3": ModelPricing(2.00, 8.00, 0.50),
     # Google Gemini models
+    "gemini-helium": ModelPricing(1.50, 7.50, 0.075),
     "gemini-2.5-flash-lite": ModelPricing(0.10, 0.40, 0.025),
     "gemini-2.5-flash": ModelPricing(0.30, 2.50, 0.075),
     "gemini-2.5-pro": ModelPricing(1.25, 10.00, 0.3125),

@@ -16,11 +16,12 @@ from rich.progress import (
     TextColumn,
     TimeElapsedColumn,
 )
-from rich.prompt import Confirm
+from rich.prompt import Confirm, Prompt
 from rich.table import Table
 from rich.text import Text
 
 from scip_documenter import __version__
+from scip_documenter.config import DEFAULT_MODELS
 from scip_documenter.models import FileResult, ProviderName, RunSummary
 from scip_documenter.pricing import format_bytes
 
@@ -123,6 +124,99 @@ class TerminalUI:
                 box=box.ROUNDED,
             )
         )
+
+    def select_provider(
+        self,
+        default_provider: ProviderName,
+        available_providers: dict[ProviderName, str | None],
+    ) -> ProviderName:
+        """Interactively prompt the user to choose an LLM provider."""
+        providers: tuple[ProviderName, ...] = ("openai", "gemini")
+        labels = {
+            "openai": f"OpenAI (default model: {DEFAULT_MODELS['openai']})",
+            "gemini": f"Google Gemini (default model: {DEFAULT_MODELS['gemini']})",
+        }
+        missing_hints = {
+            "openai": "missing OPENAI_API_KEY",
+            "gemini": "missing GEMINI_API_KEY / GOOGLE_API_KEY",
+        }
+        table = Table(show_header=False, box=box.SIMPLE, pad_edge=False)
+        table.add_column("#", style="bold cyan", no_wrap=True)
+        table.add_column("Provider", style="white")
+        table.add_column("API Key", no_wrap=True)
+
+        for idx, prov in enumerate(providers, start=1):
+            detected_var = available_providers.get(prov)
+            key_badge = (
+                f"[green]detected ({detected_var})[/green]"
+                if detected_var
+                else f"[dim red]{missing_hints[prov]}[/dim red]"
+            )
+            default_tag = " [bold cyan](default)[/bold cyan]" if prov == default_provider else ""
+            table.add_row(str(idx), f"{labels[prov]}{default_tag}", key_badge)
+
+        self.console.print(
+            Panel(
+                table,
+                title="[bold cyan]Select Model Provider[/bold cyan]",
+                border_style="cyan",
+                box=box.ROUNDED,
+            )
+        )
+
+        default_choice = "1" if default_provider == "openai" else "2"
+        while True:
+            raw = Prompt.ask(
+                "[bold yellow]Choose provider[/bold yellow] ([cyan]1[/cyan]=openai, [cyan]2[/cyan]=gemini)",
+                default=default_choice,
+                console=self.console,
+            ).strip().lower()
+            if raw in ("1", "openai"):
+                return "openai"
+            if raw in ("2", "gemini"):
+                return "gemini"
+            self.print_warning("Please enter 1 (openai) or 2 (gemini).")
+
+    def select_model(
+        self,
+        provider: ProviderName,
+        default_model: str,
+        suggested_models: tuple[str, ...],
+    ) -> str:
+        """Interactively prompt the user to choose a preset or custom model."""
+        choices: list[str] = [default_model]
+        for model in suggested_models:
+            if model not in choices:
+                choices.append(model)
+
+        table = Table(show_header=False, box=box.SIMPLE, pad_edge=False)
+        table.add_column("#", style="bold cyan", no_wrap=True)
+        table.add_column("Model", style="white")
+        for idx, model in enumerate(choices, start=1):
+            tag = " [bold cyan](default)[/bold cyan]" if idx == 1 else ""
+            table.add_row(str(idx), f"{model}{tag}")
+
+        self.console.print(
+            Panel(
+                table,
+                title=f"[bold cyan]Select {provider.title()} Model[/bold cyan]",
+                border_style="cyan",
+                box=box.ROUNDED,
+            )
+        )
+
+        raw = Prompt.ask(
+            "[bold yellow]Enter model number or custom model ID[/bold yellow]",
+            default="1",
+            console=self.console,
+        ).strip()
+        if not raw:
+            return default_model
+        if raw.isdigit():
+            idx = int(raw)
+            if 1 <= idx <= len(choices):
+                return choices[idx - 1]
+        return raw
 
     def confirm_proceed(self) -> bool:
         return Confirm.ask(
